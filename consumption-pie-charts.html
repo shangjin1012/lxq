@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>男女消费方向占比 — 实时统计</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* ===== 标题 ===== */
+        h1 {
+            text-align: center;
+            color: #fff;
+            font-size: 2rem;
+            margin-bottom: 8px;
+            letter-spacing: 2px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #aaa;
+            font-size: 0.9rem;
+            margin-bottom: 30px;
+        }
+
+        .subtitle span {
+            color: #fac858;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        /* ===== 饼图区域 ===== */
+        .charts-wrapper {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .chart-card {
+            flex: 1;
+            min-width: 400px;
+            max-width: 520px;
+            background: rgba(255,255,255,0.95);
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            padding: 24px 20px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .chart-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+        }
+
+        .chart-card h2 { text-align: center; font-size: 1.3rem; margin-bottom: 4px; }
+        .chart-card.male h2 { color: #5470c6; }
+        .chart-card.female h2 { color: #ee6666; }
+
+        .chart-box { width: 100%; height: 380px; }
+
+        .vote-count {
+            text-align: center;
+            color: #999;
+            font-size: 0.8rem;
+            margin-top: 2px;
+        }
+
+        /* ===== 访客投票区 ===== */
+        .vote-section {
+            background: rgba(255,255,255,0.95);
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            padding: 28px 30px;
+            margin-bottom: 24px;
+            text-align: center;
+        }
+
+        .vote-section h3 {
+            font-size: 1.2rem;
+            margin-bottom: 6px;
+            color: #333;
+        }
+
+        .vote-section .hint {
+            color: #999;
+            font-size: 0.85rem;
+            margin-bottom: 20px;
+        }
+
+        .gender-select {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .gender-btn {
+            padding: 12px 36px;
+            border: 3px solid transparent;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            background: #f0f0f0;
+            color: #666;
+            user-select: none;
+        }
+
+        .gender-btn:hover { transform: translateY(-2px); }
+
+        .gender-btn.male {
+            border-color: #5470c6;
+            color: #5470c6;
+        }
+        .gender-btn.male.active {
+            background: #5470c6;
+            color: #fff;
+            box-shadow: 0 6px 20px rgba(84,112,198,0.4);
+        }
+
+        .gender-btn.female {
+            border-color: #ee6666;
+            color: #ee6666;
+        }
+        .gender-btn.female.active {
+            background: #ee6666;
+            color: #fff;
+            box-shadow: 0 6px 20px rgba(238,102,102,0.4);
+        }
+
+        .category-btns {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        .cat-btn {
+            padding: 10px 22px;
+            border: 2px solid #ddd;
+            border-radius: 50px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: #fff;
+            color: #444;
+            user-select: none;
+        }
+
+        .cat-btn:hover {
+            border-color: #aaa;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .cat-btn:active {
+            transform: scale(0.95);
+        }
+
+        .cat-btn.voted {
+            animation: pulse 0.5s ease;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.15); background: #ffeaa7; border-color: #fdcb6e; }
+            100% { transform: scale(1); }
+        }
+
+        .vote-feedback {
+            margin-top: 16px;
+            min-height: 28px;
+            font-weight: bold;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .vote-feedback.success { color: #27ae60; }
+        .vote-feedback.warn { color: #e67e22; }
+
+        /* ===== 管理编辑区 ===== */
+        .admin-section {
+            background: rgba(255,255,255,0.92);
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            padding: 24px 30px;
+        }
+
+        .admin-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .admin-header h3 {
+            font-size: 1.15rem;
+            color: #333;
+        }
+
+        .admin-header .toggle-icon {
+            font-size: 1.3rem;
+            transition: transform 0.3s ease;
+            color: #888;
+        }
+
+        .admin-header.open .toggle-icon { transform: rotate(180deg); }
+
+        .admin-body {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s ease, margin-top 0.3s ease;
+        }
+
+        .admin-body.show {
+            max-height: 1000px;
+            margin-top: 20px;
+        }
+
+        .edit-grid {
+            display: flex;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+
+        .edit-col {
+            flex: 1;
+            min-width: 280px;
+        }
+
+        .edit-col h4 {
+            font-size: 1rem;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #eee;
+        }
+
+        .edit-col h4.male-title { color: #5470c6; border-bottom-color: #5470c6; }
+        .edit-col h4.female-title { color: #ee6666; border-bottom-color: #ee6666; }
+
+        .edit-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: #fafafa;
+            transition: background 0.2s;
+        }
+
+        .edit-row:hover { background: #f0f0f0; }
+
+        .edit-row .color-dot {
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .edit-row .cat-name {
+            flex: 1;
+            font-size: 0.9rem;
+            color: #444;
+            min-width: 60px;
+        }
+
+        .edit-row button {
+            width: 32px; height: 32px;
+            border: 2px solid #ddd;
+            border-radius: 50%;
+            font-size: 1.1rem;
+            cursor: pointer;
+            background: #fff;
+            color: #555;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .edit-row button:hover {
+            background: #eee;
+            border-color: #aaa;
+        }
+
+        .edit-row button:active { transform: scale(0.9); }
+
+        .edit-row input {
+            width: 58px;
+            text-align: center;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            padding: 5px 4px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #333;
+            transition: border-color 0.2s;
+            flex-shrink: 0;
+        }
+
+        .edit-row input:focus {
+            outline: none;
+            border-color: #74b9ff;
+            box-shadow: 0 0 0 3px rgba(116,185,255,0.2);
+        }
+
+        .admin-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .admin-actions button {
+            padding: 8px 24px;
+            border-radius: 8px;
+            border: none;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: bold;
+        }
+
+        .btn-reset { background: #ffeaa7; color: #d68910; }
+        .btn-reset:hover { background: #fdcb6e; }
+        .btn-export { background: #74b9ff; color: #fff; }
+        .btn-export:hover { background: #0984e3; }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: #fff;
+            padding: 12px 28px;
+            border-radius: 50px;
+            font-size: 0.95rem;
+            z-index: 999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(5px);
+        }
+
+        @media (max-width: 920px) {
+            .chart-card { min-width: 300px; }
+            .charts-wrapper { flex-direction: column; align-items: center; }
+            .edit-grid { flex-direction: column; gap: 20px; }
+            .gender-btn { padding: 10px 24px; font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Toast 提示 -->
+    <div class="toast" id="toast"></div>
+
+    <div class="container">
+        <h1>📊 男女消费方向占比分析</h1>
+        <p class="subtitle">已收集 <span id="totalVotes">0</span> 份消费数据</p>
+
+        <!-- ========== 饼图 ========== -->
+        <div class="charts-wrapper">
+            <div class="chart-card male">
+                <h2>👨 男性消费方向占比</h2>
+                <div class="chart-box" id="maleChart"></div>
+                <p class="vote-count">投票数: <strong id="maleTotal">0</strong></p>
+            </div>
+            <div class="chart-card female">
+                <h2>👩 女性消费方向占比</h2>
+                <div class="chart-box" id="femaleChart"></div>
+                <p class="vote-count">投票数: <strong id="femaleTotal">0</strong></p>
+            </div>
+        </div>
+
+        <!-- ========== 访客投票 ========== -->
+        <div class="vote-section">
+            <h3>🙋 我也来参与统计</h3>
+            <p class="hint">选择你的性别，然后点击你的主要消费方向</p>
+
+            <div class="gender-select">
+                <button class="gender-btn male" data-gender="male" onclick="selectGender('male')">👨 我是男生</button>
+                <button class="gender-btn female" data-gender="female" onclick="selectGender('female')">👩 我是女生</button>
+            </div>
+
+            <div class="category-btns" id="categoryBtns">
+                <p style="color:#bbb;width:100%;">👆 请先选择性别</p>
+            </div>
+
+            <div class="vote-feedback" id="feedback"></div>
+        </div>
+
+        <!-- ========== 数据管理面板 ========== -->
+        <div class="admin-section">
+            <div class="admin-header" id="adminToggle" onclick="toggleAdmin()">
+                <h3>⚙️ 数据管理 & 实时编辑</h3>
+                <span class="toggle-icon">▼</span>
+            </div>
+            <div class="admin-body" id="adminBody">
+                <div class="edit-grid" id="editGrid"></div>
+                <div class="admin-actions">
+                    <button class="btn-reset" onclick="resetData()">🔄 恢复默认数据</button>
+                    <button class="btn-export" onclick="exportData()">📋 导出数据 JSON</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== 默认数据 ==========
+        const DEFAULT_MALE = [
+            { value: 28, name: '数码电子' },
+            { value: 18, name: '餐饮美食' },
+            { value: 15, name: '汽车出行' },
+            { value: 12, name: '游戏娱乐' },
+            { value: 10, name: '运动健身' },
+            { value: 8,  name: '服饰鞋包' },
+            { value: 5,  name: '美妆护肤' },
+            { value: 4,  name: '其他' },
+        ];
+
+        const DEFAULT_FEMALE = [
+            { value: 25, name: '美妆护肤' },
+            { value: 22, name: '服饰鞋包' },
+            { value: 14, name: '餐饮美食' },
+            { value: 10, name: '数码电子' },
+            { value: 9,  name: '家居日用' },
+            { value: 8,  name: '母婴亲子' },
+            { value: 7,  name: '旅行度假' },
+            { value: 5,  name: '其他' },
+        ];
+
+        const MALE_COLORS   = ['#5470c6','#3a9e7f','#fac858','#73c0de','#91cc75','#fc8452','#9a60b4','#c0c0c0'];
+        const FEMALE_COLORS = ['#ee6666','#fc8452','#fac858','#5470c6','#73c0de','#91cc75','#9a60b4','#c0c0c0'];
+
+        // ========== 从 localStorage 加载 / 初始化 ==========
+        const STORAGE_KEY = 'consumption_pie_data';
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed.male && parsed.female) return parsed;
+                }
+            } catch (e) { /* ignore */ }
+            return {
+                male: JSON.parse(JSON.stringify(DEFAULT_MALE)),
+                female: JSON.parse(JSON.stringify(DEFAULT_FEMALE)),
+            };
+        }
+
+        function saveData(data) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        let chartData = loadData();
+
+        // ========== 初始化 ECharts ==========
+        const maleChart   = echarts.init(document.getElementById('maleChart'));
+        const femaleChart = echarts.init(document.getElementById('femaleChart'));
+
+        function getPieOption(data, colors, label) {
+            return {
+                tooltip: {
+                    trigger: 'item',
+                    formatter: p => `<b>${p.name}</b><br/>占比: <b>${p.percent}%</b><br/>票数: <b>${p.value}</b>`,
+                    backgroundColor: 'rgba(0,0,0,0.75)',
+                    borderColor: 'transparent',
+                    textStyle: { color: '#fff', fontSize: 13 },
+                },
+                legend: {
+                    orient: 'vertical', left: 'left', top: 'middle',
+                    textStyle: { fontSize: 12 }, itemGap: 10,
+                },
+                color: colors,
+                series: [{
+                    name: label, type: 'pie',
+                    radius: ['45%','72%'], center: ['58%','50%'],
+                    avoidLabelOverlap: false,
+                    itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 3 },
+                    label: { show: true, position: 'outside', formatter: '{b}\n{d}%', fontSize: 11 },
+                    labelLine: { length: 18, length2: 26, lineStyle: { width: 1.5 } },
+                    emphasis: { label: { fontSize: 18, fontWeight: 'bold' }, scaleSize: 12 },
+                    data: data,
+                }],
+            };
+        }
+
+        function refreshCharts() {
+            maleChart.setOption(getPieOption(chartData.male, MALE_COLORS, '男性消费'));
+            femaleChart.setOption(getPieOption(chartData.female, FEMALE_COLORS, '女性消费'));
+
+            const maleSum = chartData.male.reduce((s, c) => s + c.value, 0);
+            const femaleSum = chartData.female.reduce((s, c) => s + c.value, 0);
+            document.getElementById('maleTotal').textContent = maleSum;
+            document.getElementById('femaleTotal').textContent = femaleSum;
+            document.getElementById('totalVotes').textContent = maleSum + femaleSum;
+        }
+
+        // ========== 性别选择 & 投票 ==========
+        let selectedGender = null;
+
+        function selectGender(gender) {
+            selectedGender = gender;
+            document.querySelectorAll('.gender-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.gender-btn.${gender}`).classList.add('active');
+            document.getElementById('feedback').textContent = '';
+            document.getElementById('feedback').className = 'vote-feedback';
+            renderCategoryButtons();
+        }
+
+        function renderCategoryButtons() {
+            const container = document.getElementById('categoryBtns');
+            if (!selectedGender) {
+                container.innerHTML = '<p style="color:#bbb;width:100%;">👆 请先选择性别</p>';
+                return;
+            }
+            const categories = selectedGender === 'male' ? chartData.male : chartData.female;
+            const colors = selectedGender === 'male' ? MALE_COLORS : FEMALE_COLORS;
+            container.innerHTML = categories
+                .map((c, i) =>
+                    `<button class="cat-btn"
+                             style="border-left: 4px solid ${colors[i]};"
+                             onclick="submitVote('${selectedGender}', ${i})">
+                       ${c.name}
+                     </button>`)
+                .join('');
+        }
+
+        function submitVote(gender, index) {
+            // 动画效果
+            const btns = document.querySelectorAll('.cat-btn');
+            if (btns[index]) {
+                btns[index].classList.add('voted');
+                setTimeout(() => btns[index].classList.remove('voted'), 500);
+            }
+
+            // 更新数据
+            chartData[gender][index].value += 1;
+            saveData(chartData);
+            refreshCharts();
+
+            // 反馈
+            const fb = document.getElementById('feedback');
+            fb.textContent = `✅ 已记录！你的消费方向: 「${chartData[gender][index].name}」— 感谢参与！`;
+            fb.className = 'vote-feedback success';
+        }
+
+        // ========== 管理面板：实时编辑 ==========
+        function toggleAdmin() {
+            const header = document.getElementById('adminToggle');
+            const body = document.getElementById('adminBody');
+            header.classList.toggle('open');
+            body.classList.toggle('show');
+            if (body.classList.contains('show')) renderEditPanel();
+        }
+
+        function renderEditPanel() {
+            const grid = document.getElementById('editGrid');
+            let html = '';
+
+            [{ key: 'male', title: '男性消费', cls: 'male-title', colors: MALE_COLORS },
+             { key: 'female', title: '女性消费', cls: 'female-title', colors: FEMALE_COLORS },
+            ].forEach(group => {
+                html += `<div class="edit-col">
+                    <h4 class="${group.cls}">${group.title}</h4>`;
+                chartData[group.key].forEach((item, i) => {
+                    html += `
+                    <div class="edit-row">
+                        <span class="color-dot" style="background:${group.colors[i]};"></span>
+                        <span class="cat-name">${item.name}</span>
+                        <button onclick="adjustValue('${group.key}',${i},-1)" title="减 1">−</button>
+                        <input type="number" min="0"
+                               value="${item.value}"
+                               onchange="setValue('${group.key}',${i},this.value)"
+                               onfocus="this.select()" />
+                        <button onclick="adjustValue('${group.key}',${i},1)" title="加 1">+</button>
+                    </div>`;
+                });
+                html += '</div>';
+            });
+
+            grid.innerHTML = html;
+        }
+
+        function adjustValue(gender, index, delta) {
+            const newVal = chartData[gender][index].value + delta;
+            if (newVal < 0) return;
+            chartData[gender][index].value = newVal;
+            saveData(chartData);
+            refreshCharts();
+            renderEditPanel(); // 刷新输入框数值
+        }
+
+        function setValue(gender, index, raw) {
+            const val = parseInt(raw, 10);
+            if (isNaN(val) || val < 0) {
+                renderEditPanel();
+                return;
+            }
+            chartData[gender][index].value = val;
+            saveData(chartData);
+            refreshCharts();
+            renderEditPanel();
+        }
+
+        // ========== 全局操作 ==========
+        function resetData() {
+            if (!confirm('确认恢复为默认数据？当前所有投票数据将丢失。')) return;
+            chartData = {
+                male: JSON.parse(JSON.stringify(DEFAULT_MALE)),
+                female: JSON.parse(JSON.stringify(DEFAULT_FEMALE)),
+            };
+            saveData(chartData);
+            refreshCharts();
+            if (document.getElementById('adminBody').classList.contains('show')) renderEditPanel();
+            renderCategoryButtons();
+            showToast('✅ 已恢复默认数据');
+        }
+
+        function exportData() {
+            const json = JSON.stringify(chartData, null, 2);
+            // 尝试写入剪贴板
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(json).then(() => showToast('📋 JSON 已复制到剪贴板！'));
+            } else {
+                // 降级：创建下载
+                const blob = new Blob([json], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = 'consumption_data.json'; a.click();
+                URL.revokeObjectURL(url);
+                showToast('💾 JSON 文件已下载');
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // ========== 启动 ==========
+        refreshCharts();
+        renderCategoryButtons();
+
+        window.addEventListener('resize', () => {
+            maleChart.resize();
+            femaleChart.resize();
+        });
+
+        // 初始展开管理面板
+        document.getElementById('adminBody').classList.add('show');
+        document.getElementById('adminToggle').classList.add('open');
+        renderEditPanel();
+    </script>
+</body>
+</html>
